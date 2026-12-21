@@ -45,6 +45,7 @@ Use PostgreSQL or other infrastructure when the project requires it.
 - [x] Step 1: users CRUD (FastAPI + SQLAlchemy + SQLite, Alembic initial migration) — `feature/users-crud`
 
 ## Decisions
+- Remote `origin` is `github.com:CodeSetter56/ecommerce.git`; task branches are pushed there, merges into `main` only with approval.
 - All project code lives in the `backend/` folder.
 - Errors are raised as domain exceptions and formatted by a single exception handler with generic messages; no per-endpoint try/except.
 - Modular monolith with feature-based organization.
