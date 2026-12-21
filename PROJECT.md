@@ -36,15 +36,17 @@ Use PostgreSQL or other infrastructure when the project requires it.
 ## Current Tasks
 
 ### In Progress
-- [ ] Add current task here.
+- [ ] Step 1: users CRUD (FastAPI + SQLAlchemy + SQLite, Alembic initial migration) — in progress on `feature/users-crud`
 
 ### Upcoming
-- [ ] Add upcoming tasks here.
+- [ ] Step 1: items CRUD (`feature/items-crud`)
 
 ### Completed
 - [ ] Move completed tasks here.
 
 ## Decisions
+- All project code lives in the `backend/` folder.
+- Errors are raised as domain exceptions and formatted by a single exception handler with generic messages; no per-endpoint try/except.
 - Modular monolith with feature-based organization.
 - Routers handle HTTP concerns; services handle business logic.
 - No repository layer unless it becomes genuinely useful.
