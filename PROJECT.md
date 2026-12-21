@@ -36,13 +36,13 @@ Use PostgreSQL or other infrastructure when the project requires it.
 ## Current Tasks
 
 ### In Progress
-- [ ] Step 1: users CRUD (FastAPI + SQLAlchemy + SQLite, Alembic initial migration) — in progress on `feature/users-crud`
+- [ ] Add current task here.
 
 ### Upcoming
 - [ ] Step 1: items CRUD (`feature/items-crud`)
 
 ### Completed
-- [ ] Move completed tasks here.
+- [x] Step 1: users CRUD (FastAPI + SQLAlchemy + SQLite, Alembic initial migration) — `feature/users-crud`
 
 ## Decisions
 - All project code lives in the `backend/` folder.
