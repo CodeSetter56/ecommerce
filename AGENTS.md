@@ -1,0 +1,108 @@
+# Agent Instructions
+
+E-commerce app: React frontend + FastAPI backend on PostgreSQL. This file is the source of truth for structure, conventions and definition-of-done. Follow it exactly; if you must deviate, update this file in the same change.
+
+## Stack (fixed — do not swap without asking)
+
+- Backend: Python 3.12+, FastAPI, SQLAlchemy 2.x async, Alembic, Pydantic v2
+- Auth: JSON-body login (`{email, password}`), JWT access tokens (PyJWT), bcrypt passwords, httpOnly cookies
+- Database: PostgreSQL 16 via asyncpg; docker-compose for local dev
+- Frontend: Vite + React 18 + TypeScript, React Router, TanStack Query
+- Tests: pytest + httpx (backend), Vitest + React Testing Library (frontend)
+
+## Layout
+
+```text
+ecommerce/
+├── backend/
+│   ├── alembic/                  # env.py + versions/
+│   ├── alembic.ini
+│   ├── src/backend/              # uv-managed package (project name = "backend")
+│   │   ├── main.py               # create_app(): mounts feature routers, registers global error handler
+│   │   ├── models.py             # ALL ORM tables: User, Product, Order, OrderItem, RefreshToken
+│   │   ├── errors.py             # AppError hierarchy — the only place status codes live
+│   │   ├── deps.py               # get_db, get_current_user (access-token cookie), require_admin
+│   │   ├── core/
+│   │   │   ├── config.py         # pydantic-settings loaded from .env
+│   │   │   └── security.py       # bcrypt hash/verify, create/decode access+refresh JWTs
+│   │   └── features/             # one dir per feature: schema/service/controller/routes
+│   │       ├── auth/             # register, login, refresh (rotation), logout
+│   │       ├── user/             # GET /users/me
+│   │       ├── product/          # public read; admin write
+│   │       └── order/            # checkout → pending; admin status transitions
+│   ├── seed.py                   # sample users + products (dev/tests); no admin — promote a user manually in DB
+│   ├── tests/                    # mirrors features/: conftest + test_*.py per feature
+│   └── pyproject.toml            # deps, ruff, pytest config (uv-managed)
+├── frontend/                     # built after backend is green; see Frontend rules
+└── docker-compose.yml            # postgres:16 on localhost:5432
+```
+
+Feature dir contract — every feature has exactly these four files:
+
+- `schema.py`: pydantic request/response types only.
+- `service.py`: business logic + transactions; receives `(db: AsyncSession)` first arg; raises typed errors from `errors.py`; never touches HTTP concepts.
+- `controller.py`: plain async handler functions calling services (no FastAPI decorators); testable without HTTP.
+- `routes.py`: APIRouter + endpoint declarations only; each endpoint delegates to a controller.
+
+## Domain model
+
+- `User`: id, email (unique), password_hash, role (`buyer` | `admin`). Register always creates buyers; no admin creation in code — for dev, promote one seeded user to `admin` by editing role directly in Postgres.
+- `Product`: id, name, description, price_cents, stock_qty. Admin-managed.
+- `Order` + `OrderItem`: order has user_id, status (`pending → paid → shipped → delivered`, cancel allowed from `pending`), total_cents; items snapshot product_id, qty, unit_price_cents at purchase time.
+- Checkout creates a `pending` order: server re-prices from DB and decrements stock atomically (insufficient stock → 409). Cancelling restores stock. Admin approval moves it to `paid`.
+- Money is integer cents everywhere. No floats for money or quantities.
+
+## Auth & security
+
+- Login = JSON body `{email, password}`. Tokens are delivered as httpOnly cookies: `access_token` (path `/`) and `refresh_token` (path-limited to `/auth/`).
+- Access token: stateless JWT, 15 min. Refresh token: 7-day JWT whose jti hash is stored in `RefreshToken`; rotated on every refresh. Presenting a used or unknown refresh token revokes ALL of that user's sessions and returns 401 (theft detection). Logout revokes the current session and clears both cookies.
+- `get_current_user` decodes the access cookie, verifies type/expiry, loads the user from DB each request. `require_admin` checks role.
+
+## Error handling
+
+- Services raise typed errors from the `AppError` hierarchy in `errors.py` (`NotFoundError`, `UnauthorizedError`, `ForbiddenError`, `ConflictError`, `InsufficientStockError`...). Status codes are defined only there — never in services, controllers or routes.
+- One global handler registered in `main.py` maps: AppError → its status, FastAPI `HTTPException` → passthrough (allowed for trivial route-level cases), `RequestValidationError` → 422, anything else → 500 (logged, no internals leaked). Uniform body: `{"detail": "...", "code": "..."}`.
+
+## Testing — definition of done
+
+A change is done when all of these pass on a clean checkout:
+
+- `pytest -q` green (backend), including:
+  - Every endpoint tested: happy path, unauthenticated (401), forbidden (403 for buyer on admin routes), validation errors (422).
+  - Auth tests: register/login set cookies; refresh rotation issues a new pair and kills the old refresh token; reusing a rotated token → 401 AND all of that user's sessions revoked; logout revokes.
+  - Full flow test: seed → buyer login → checkout `pending` (stock decremented, total correct) → admin approves → `paid`; low-stock double-spend rejected with 409; invalid status transition → 409; deleting a product that has orders → 409.
+  - Service unit tests for pricing/stock invariants and order transition rules without the HTTP layer.
+- `npm test` green (frontend phase): login form + protected-route redirect, cart add/remove/totals, checkout submit.
+- `npm run build` clean (type-check) and `ruff check .` clean.
+
+Test infra: conftest creates a dedicated Postgres DB (`ecommerce_test`) per session, runs `alembic upgrade head`, yields an async client; tables truncated between tests (function scope). No SQLite fallback — tests must run against real Postgres.
+
+## Commands
+
+```bash
+# Infra (once)
+docker compose up -d postgres        # then create ecommerce + ecommerce_test DBs
+
+# Backend (from backend/)
+uv sync                               # install deps
+uv run alembic upgrade head           # apply migrations
+uv run python seed.py                 # sample users + products (dev)
+uv run backend                        # dev server :8000, docs at /docs
+uv run pytest -q                      # full suite against ecommerce_test
+uv run ruff check . && uv run ruff format .
+
+# Frontend (from frontend/) — after backend is green
+npm install
+npm run dev                           # Vite :5173, proxies /api → :8000
+npm test                              # Vitest + RTL
+npm run build                         # tsc type-check + production bundle
+```
+
+## Conventions
+
+- All URLs/secrets live in `.env` (gitignored); `.env.example` is committed with placeholders. No hardcoded config values.
+- Python: ruff for lint+format; type hints on all public functions; no `Any` where a real type exists.
+- TS: strict mode, no `any`; API types mirror backend schemas (hand-written in `src/api/types.ts`).
+- Frontend: pages render features; features own state and API calls (TanStack Query); components stay presentational. All server data goes through the typed client in `src/api/`. Vite dev proxy `/api` → `http://localhost:8000`; backend also enables CORS for split production deploys.
+- Commits: one concern per commit; model + migration + tests land together.
+- Keep files under 200 lines; split before you hit it.
