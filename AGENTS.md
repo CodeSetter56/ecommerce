@@ -35,7 +35,16 @@ ecommerce/
 │   └── pyproject.toml            # deps, ruff, pytest config (uv-managed)
 ├── frontend/                     # Next.js App Router app; built after backend is green
 │   ├── src/app/                  # routes: server pages (storefront), client pages (auth/cart/admin)
-│   └── src/api/                  # typed client + types.ts mirroring backend schemas
+│   │   ├── page.tsx              # home catalog — Server Component, SSG/ISR
+│   │   ├── products/[id]/        # product detail — Server Component, per-product metadata
+│   │   ├── login/ register/      # auth forms — Client Components
+│   │   ├── cart/ checkout/       # client pages; checkout → POST /orders
+│   │   ├── orders/me/            # buyer's order list (client)
+│   │   └── admin/                # dashboard, products/new, orders/[id] status editor (admin-gated)
+│   ├── src/api/                  # typed client + types.ts mirroring backend schemas
+│   ├── src/lib/                  # server-side fetch helpers ('use cache') + formatCents
+│   ├── src/cart/ src/auth/       # context providers: cart (localStorage), auth (/users/me)
+│   └── src/components/           # presentational components (+ ui/ shadcn primitives)
 └── docker-compose.yml            # postgres:16 on localhost:5432
 ```
 
@@ -45,6 +54,13 @@ Feature dir contract — every feature has exactly these four files:
 - `service.py`: business logic + transactions; receives `(db: AsyncSession)` first arg; raises typed errors from `errors.py`; never touches HTTP concepts.
 - `controller.py`: plain async handler functions calling services (no FastAPI decorators); testable without HTTP.
 - `routes.py`: APIRouter + endpoint declarations only; each endpoint delegates to a controller.
+
+## Dataflow — quick reference
+
+- Request path (dev): browser → `next.config` rewrite `/api/*` → `http://localhost:8000/api/*` → feature `routes.py` → `controller.py` → `service.py` → DB. Server pages fetch directly via `'use cache'` helpers in `src/lib/`; client components go through the typed client in `src/api/client.ts`.
+- Auth flow: login/register set httpOnly cookies (access 15 min, refresh 7 days limited to `/auth/`) → every request carries the access cookie → `get_current_user` decodes it and loads the user from DB. Refresh rotates at `/auth/refresh`; replaying a rotated token revokes all of that user's sessions.
+- Checkout flow: cart (localStorage context) → POST /orders with product ids + qtys → service re-prices from DB, decrements stock atomically (409 if insufficient), creates `pending` order + item snapshots → admin approves → `paid`. Cancel from `pending` restores stock.
+- Error shape (all failures): `{"detail": "...", "code": "..."}` — codes: `not_found`, `unauthorized`, `forbidden`, `conflict`, `insufficient_stock`, `validation_error` (422), `http_error`, `internal_error`.
 
 ## Domain model
 

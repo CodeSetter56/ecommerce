@@ -1,91 +1,32 @@
 "use client";
-
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { Plus, Package, Users } from "lucide-react";
 import { userApi } from "@/api/client";
-import type { UserOut } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { AccessDenied, EmptyState, ErrorMessage, PageFrame, PageHeading, PageSkeleton } from "@/components/page-ui";
+import { AdminNav } from "@/components/admin-nav";
 export default function AdminDashboardPage() {
   const { user, loading: authLoading } = useAuth();
   const isAdmin = user?.role === "admin";
-  const { data: users, isLoading, error } = useQuery({
-    queryKey: ["users"],
-    queryFn: userApi.list,
-    enabled: !!isAdmin,
-  });
-
-  if (authLoading) return <p className="mx-auto w-full max-w-3xl px-4 py-8 text-muted-foreground">Loading…</p>;
-
-  if (!user || !isAdmin) {
-    return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-8">
-        <h1 className="text-2xl font-semibold tracking-tight">Admin dashboard</h1>
-        <p className="mt-4 text-muted-foreground">This page is only available to admins.</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Admin dashboard</h1>
-      <p className="mt-1 text-sm text-muted-foreground">All registered users.</p>
-
-      {isLoading && <p className="mt-6 text-muted-foreground">Loading…</p>}
-      {error && (
-        <p role="alert" className="mt-6 text-destructive">
-          Could not load users.
-        </p>
-      )}
-
-      {!isLoading && !error && users && (
-        <>
-          <Card className="mt-6">
-            <CardHeader>
-              <CardTitle>Users</CardTitle>
-              <CardDescription>{users.length} registered</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="pb-2 pr-4 font-medium">Username</th>
-                    <th className="pb-2 pr-4 font-medium">Email</th>
-                    <th className="pb-2 font-medium">Role</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((u) => (
-                    <UserRow key={u.id} user={u} />
-                  ))}
-                </tbody>
-              </table>
-            </CardContent>
-          </Card>
-
-          <div className="mt-6 flex gap-4 text-sm">
-            <Link href="/admin/products/new" className="hover:underline">
-              New product
-            </Link>
-            <Link href="/admin/orders" className="hover:underline">
-              Orders
-            </Link>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function UserRow({ user }: { user: UserOut }) {
-  return (
-    <tr className="border-b last:border-0">
-      <td className="py-2 pr-4 font-medium">{user.username}</td>
-      <td className="py-2 pr-4 text-muted-foreground">{user.email}</td>
-      <td className="py-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{user.role}</span>
-      </td>
-    </tr>
-  );
+  const query = useQuery({ queryKey: ["users", user?.id], queryFn: userApi.list, enabled: !!isAdmin });
+  if (authLoading) return <PageSkeleton title="Admin dashboard"/>;
+  if (!user || !isAdmin) return <AccessDenied title="Admin dashboard"/>;
+  if (query.isLoading) return <PageSkeleton title="Admin dashboard"/>;
+  return <PageFrame>
+    <AdminNav/>
+    <PageHeading title="Admin dashboard" description="All registered users."><div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href="/admin/orders"><Package/>Orders</Link></Button><Button asChild><Link href="/admin/products/new"><Plus/>New product</Link></Button></div></PageHeading>
+    {query.error || !query.data ? <ErrorMessage message="Could not load users." retry={() => void query.refetch()}/> : <section className="panel overflow-hidden" aria-labelledby="users-title">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b p-5 sm:p-7"><div className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-lg bg-secondary text-primary"><Users size={22}/></span><div><h2 id="users-title" className="font-serif text-2xl font-medium">Users</h2><p className="text-sm text-muted-foreground">{query.data.length} registered</p></div></div></div>
+      {query.data.length === 0 ? <div className="p-5"><EmptyState title="No registered users"/></div> : <>
+        <table className="hidden w-full table-fixed border-collapse text-left text-sm md:table">
+          <thead className="bg-secondary/60"><tr><th scope="col" className="w-[30%] px-6 py-3 font-medium">Username</th><th scope="col" className="w-[50%] px-6 py-3 font-medium">Email</th><th scope="col" className="w-[20%] px-6 py-3 font-medium">Role</th></tr></thead>
+          <tbody className="divide-y">{query.data.map((u) => <tr key={u.id}><td className="wrap-anywhere px-6 py-4 font-medium">{u.username}</td><td className="wrap-anywhere px-6 py-4 text-muted-foreground">{u.email}</td><td className="px-6 py-4"><Badge className={u.role === "admin" ? "bg-info-surface text-info" : "bg-secondary text-foreground"}>{u.role}</Badge></td></tr>)}</tbody>
+        </table>
+        <ul className="divide-y md:hidden">{query.data.map((u) => <li className="grid gap-2 p-5" key={u.id}><div className="flex flex-wrap items-start justify-between gap-2"><p className="min-w-0 wrap-anywhere font-semibold">{u.username}</p><Badge className={u.role === "admin" ? "bg-info-surface text-info" : "bg-secondary text-foreground"}>{u.role}</Badge></div><p className="wrap-anywhere text-sm text-muted-foreground">{u.email}</p></li>)}</ul>
+      </>}
+    </section>}
+  </PageFrame>;
 }

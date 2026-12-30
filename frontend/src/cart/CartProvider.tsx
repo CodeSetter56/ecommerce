@@ -90,7 +90,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // Persist cart changes.
   useEffect(() => {
     if (hydrated) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
+      } catch {
+        // Keep the in-memory cart usable when storage is blocked or full.
+      }
     }
   }, [lines, hydrated]);
 

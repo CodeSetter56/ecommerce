@@ -56,11 +56,11 @@ async function toApiError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, detail, code);
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
   const res = await fetch(path, { credentials: "include", ...init });
-  if (res.status === 401 && !NO_RETRY_401.has(path)) {
+  if (res.status === 401 && !retried && !NO_RETRY_401.has(path)) {
     // Access token expired — rotate via refresh cookie, then retry once.
-    if (await tryRefresh()) return request<T>(path, init);
+    if (await tryRefresh()) return request<T>(path, init, true);
   }
   if (!res.ok) throw await toApiError(res);
   if (res.status === 204) return undefined as T;

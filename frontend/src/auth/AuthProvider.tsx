@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, authApi, userApi } from "@/api/client";
 import type { LoginRequest, RegisterRequest, UserOut } from "@/api/types";
 
@@ -18,6 +19,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<UserOut | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -32,18 +34,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
 
+  const clearPrivateQueries = useCallback(() => {
+    queryClient.removeQueries({ queryKey: ["orders"] });
+    queryClient.removeQueries({ queryKey: ["users"] });
+  }, [queryClient]);
+
   const login = useCallback(async (body: LoginRequest) => {
-    setUser(await authApi.login(body));
-  }, []);
+    const nextUser = await authApi.login(body);
+    clearPrivateQueries();
+    setUser(nextUser);
+  }, [clearPrivateQueries]);
 
   const register = useCallback(async (body: RegisterRequest) => {
-    setUser(await authApi.register(body));
-  }, []);
+    const nextUser = await authApi.register(body);
+    clearPrivateQueries();
+    setUser(nextUser);
+  }, [clearPrivateQueries]);
 
   const logout = useCallback(async () => {
     await authApi.logout();
+    clearPrivateQueries();
     setUser(null);
-  }, []);
+  }, [clearPrivateQueries]);
 
   const value = useMemo(
     () => ({ user, loading, login, register, logout }),

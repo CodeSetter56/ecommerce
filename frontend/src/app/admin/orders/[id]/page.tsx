@@ -1,144 +1,61 @@
 "use client";
-
 import { Suspense } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { LoaderCircle } from "lucide-react";
 import { orderApi, productApi } from "@/api/client";
 import type { OrderStatus, StatusChange } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { formatCents } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
-/** Admin actions available per order status; terminal states have none. */
-const ACTIONS: Partial<Record<OrderStatus, { label: string; to: StatusChange["status"]; variant?: "outline" }[]>> = {
-  pending: [
-    { label: "Mark as paid", to: "paid" },
-    { label: "Cancel order", to: "cancelled", variant: "outline" },
-  ],
+import { AccessDenied, BackLink, ErrorMessage, PageFrame, PageHeading, PageSkeleton, OrderBadge } from "@/components/page-ui";
+import { AdminNav } from "@/components/admin-nav";
+const ACTIONS: Partial<Record<OrderStatus, { label: string; to: StatusChange["status"]; variant?: "destructive" }[]>> = {
+  pending: [{ label: "Mark as paid", to: "paid" }, { label: "Cancel order", to: "cancelled", variant: "destructive" }],
   paid: [{ label: "Mark as shipped", to: "shipped" }],
   shipped: [{ label: "Mark as delivered", to: "delivered" }],
 };
-
 function AdminOrderContent() {
   const { user, loading: authLoading } = useAuth();
   const isAdmin = user?.role === "admin";
   const queryClient = useQueryClient();
-
   const params = useParams<{ id: string | string[] }>();
   const rawId = Array.isArray(params.id) ? params.id[0] : params.id;
   const orderId = Number(rawId);
   const validId = Number.isInteger(orderId) && orderId > 0;
-
-  const { data: order, isLoading, error } = useQuery({
-    queryKey: ["orders", "all", orderId],
-    queryFn: () => orderApi.get(orderId),
-    enabled: isAdmin && validId,
-  });
+  const query = useQuery({ queryKey: ["orders", "all", user?.id, orderId], queryFn: () => orderApi.get(orderId), enabled: isAdmin && validId });
   const { data: products } = useQuery({ queryKey: ["products"], queryFn: productApi.list });
   const byId = new Map((products ?? []).map((p) => [p.id, p]));
-
   const mutation = useMutation({
     mutationFn: (status: StatusChange["status"]) => orderApi.changeStatus(orderId, status),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["orders"] });
-    },
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["orders"] }); toast.success("Order status updated"); },
+    onError: (error) => toast.error(error.message),
   });
-
-  if (authLoading) return <p className="mx-auto w-full max-w-3xl px-4 py-8 text-muted-foreground">Loading…</p>;
-
-  if (!user || !isAdmin) {
-    return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-8">
-        <h1 className="text-2xl font-semibold tracking-tight">Order</h1>
-        <p className="mt-4 text-muted-foreground">This page is only available to admins.</p>
-      </div>
-    );
-  }
-
-  if (!validId) {
-    return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-8">
-        <h1 className="text-2xl font-semibold tracking-tight">Order not found</h1>
-        <p className="mt-4 text-muted-foreground">Invalid order id.</p>
-      </div>
-    );
-  }
-
-  if (isLoading) return <p className="mx-auto w-full max-w-3xl px-4 py-8 text-muted-foreground">Loading…</p>;
-  if (error || !order) {
-    return (
-      <p className="mx-auto w-full max-w-3xl px-4 py-8 text-destructive" role="alert">
-        Could not load order.
-      </p>
-    );
-  }
-
+  if (authLoading) return <PageSkeleton title="Order"/>;
+  if (!user || !isAdmin) return <AccessDenied title="Order"/>;
+  if (!validId) return <PageFrame><AdminNav/><BackLink href="/admin/orders">Back to orders</BackLink><PageHeading title="Order not found" description="Invalid order id."/></PageFrame>;
+  if (query.isLoading) return <PageSkeleton title="Order"/>;
+  if (query.error || !query.data) return <PageFrame><AdminNav/><BackLink href="/admin/orders">Back to orders</BackLink><PageHeading title="Order"/><ErrorMessage message="Could not load order." retry={() => void query.refetch()}/></PageFrame>;
+  const order = query.data;
   const actions = ACTIONS[order.status] ?? [];
-
-  return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Order #{order.id}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Buyer {order.user_id} ·{" "}
-        <span className="font-semibold uppercase tracking-wide">{order.status}</span>
-      </p>
-
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle>Items</CardTitle>
-          <CardDescription>{order.items.length} line item(s)</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ul className="space-y-2 text-sm">
-            {order.items.map((item) => (
-              <li key={item.product_id} className="flex justify-between gap-4">
-                <span className="min-w-0 truncate">
-                  {byId.get(item.product_id)?.name ?? `Product #${item.product_id}`} × {item.qty}
-                </span>
-                <span className="tabular-nums">{formatCents(item.unit_price_cents * item.qty)}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 text-right font-semibold tabular-nums">Total: {formatCents(order.total_cents)}</p>
-
-          {mutation.error && (
-            <p role="alert" className="mt-4 text-sm text-destructive">
-              {mutation.error.message}
-            </p>
-          )}
-
-          {actions.length > 0 ? (
-            <div className="mt-6 flex gap-2">
-              {actions.map((action) => (
-                <Button
-                  key={action.to}
-                  variant={action.variant ?? "default"}
-                  disabled={mutation.isPending}
-                  onClick={() => mutation.mutate(action.to)}
-                >
-                  {mutation.isPending ? "Updating…" : action.label}
-                </Button>
-              ))}
-            </div>
-          ) : (
-            <p className="mt-6 text-sm text-muted-foreground">This order is closed — no further actions.</p>
-          )}
-        </CardContent>
-      </Card>
-
-      <Link href="/admin/orders" className="mt-4 inline-block text-sm hover:underline">
-        Back to orders
-      </Link>
+  return <PageFrame>
+    <AdminNav/><BackLink href="/admin/orders">Back to orders</BackLink>
+    <PageHeading title={`Order #${order.id}`}><OrderBadge status={order.status}/></PageHeading>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+      <section className="panel p-5 sm:p-7"><h2 className="font-serif text-2xl font-medium">Items</h2><p className="mt-2 text-sm text-muted-foreground">{order.items.length} line item(s)</p>
+        <ul className="mt-5 divide-y border-t">{order.items.map((item, index) => <li key={`${item.product_id}-${index}`} className="flex flex-wrap items-baseline justify-between gap-3 py-4"><span className="min-w-20 flex-1 wrap-anywhere">{byId.get(item.product_id)?.name ?? `Product #${item.product_id}`} <span className="text-muted-foreground">× {item.qty}</span></span><span className="wrap-anywhere font-medium tabular-nums">{formatCents(item.unit_price_cents * item.qty)}</span></li>)}</ul>
+        <div className="flex flex-wrap items-baseline justify-between gap-3 border-t pt-5"><span className="font-medium">Total</span><span className="wrap-anywhere text-xl font-semibold tabular-nums">{formatCents(order.total_cents)}</span></div>
+      </section>
+      <aside className="panel grid gap-5 p-6 lg:sticky lg:top-24">
+        <h2 className="font-serif text-2xl font-medium">Order status</h2><OrderBadge status={order.status}/>
+        <div className="border-y py-4"><p className="text-sm text-muted-foreground">Buyer</p><p className="mt-2 wrap-anywhere text-sm font-medium">{order.user_id}</p></div>
+        {mutation.error && <p role="alert" className="field-error">{mutation.error.message}</p>}
+        {actions.length > 0 ? <div className="grid gap-3">{actions.map((action) => <Button key={action.to} variant={action.variant ?? "default"} disabled={mutation.isPending} onClick={() => mutation.mutate(action.to)}>{mutation.isPending ? <><LoaderCircle className="animate-spin"/>Updating…</> : action.label}</Button>)}</div> : <p className="text-sm text-muted-foreground">This order is closed — no further actions.</p>}
+      </aside>
     </div>
-  );
+  </PageFrame>;
 }
-
 export default function AdminOrderPage() {
-  return (
-    <Suspense fallback={<p className="mx-auto w-full max-w-3xl px-4 py-8 text-muted-foreground">Loading…</p>}>
-      <AdminOrderContent />
-    </Suspense>
-  );
+  return <Suspense fallback={<PageSkeleton title="Order"/>}><AdminOrderContent/></Suspense>;
 }
