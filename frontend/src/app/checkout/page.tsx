@@ -35,7 +35,7 @@ export default function CheckoutPage() {
     {!catalog.isError && catalog.missing && <div className="mb-5"><ErrorMessage message="One or more products are unavailable. Return to your cart to remove them." /></div>}
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,370px)]">
       <section className="panel p-5 sm:p-8" aria-labelledby="review-title">
-        <h2 id="review-title" className="font-serif text-2xl font-medium">Your items</h2>
+        <h2 id="review-title" className="text-xl font-bold">Your items</h2>
         <ul className="mt-5 divide-y border-t">
           {lines.map((line) => {
             const product = catalog.byId.get(line.product_id);
@@ -44,7 +44,7 @@ export default function CheckoutPage() {
         </ul>
       </section>
       <aside className="panel grid gap-5 p-6 lg:sticky lg:top-24" aria-label="Order summary">
-        <h2 className="font-serif text-2xl font-medium">Order summary</h2>
+        <h2 className="text-xl font-bold">Order summary</h2>
         <div className="min-w-0 border-y py-4"><p className="text-sm text-muted-foreground">Ordering as</p><p className="mt-1 wrap-anywhere font-medium">{user.username}</p><p className="wrap-anywhere text-sm text-muted-foreground">{user.email}</p></div>
         <div className="flex flex-wrap items-baseline justify-between gap-3"><span className="font-medium">Total</span><span className="wrap-anywhere text-2xl font-semibold tabular-nums">{catalog.total === null ? "Unavailable" : formatCents(catalog.total)}</span></div>
         <Button size="lg" onClick={() => mutation.mutate()} disabled={mutation.isPending || !catalog.priced}>{mutation.isPending ? <><LoaderCircle className="animate-spin"/>Placing order…</> : <>Place order <ArrowRight/></>}</Button>

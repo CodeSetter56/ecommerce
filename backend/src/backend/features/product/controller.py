@@ -1,11 +1,15 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.pagination import Paged, PageParams
+
 from . import schema, service
 
 
-async def list_products(db: AsyncSession) -> list[schema.ProductOut]:
-    products = await service.list_products(db)
-    return [schema.ProductOut.model_validate(prod) for prod in products]
+async def list_products(db: AsyncSession, params: PageParams) -> Paged[schema.ProductOut]:
+    products, total = await service.list_products(db, params)
+    return Paged[schema.ProductOut](
+        items=[schema.ProductOut.model_validate(prod) for prod in products], total=total
+    )
 
 
 async def get_product(db: AsyncSession, product_id: int) -> schema.ProductOut:

@@ -33,7 +33,7 @@ def _set_cookies(response: Response, access: str, refresh: str) -> None:
 
 def _clear_cookies(response: Response) -> None:
     response.delete_cookie("access_token", path="/")
-    response.delete_cookie("refresh_token", path="/api/auth/")
+    response.delete_cookie("refresh_token", path=settings.refresh_cookie_path)
 
     # Remove the old cookie created with the previous path.
     response.delete_cookie("refresh_token", path="/auth/")

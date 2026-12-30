@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 os.environ["DATABASE_URL"] = "postgresql+asyncpg://postgres:postgres@localhost:5432/ecommerce_test"
+os.environ["REFRESH_COOKIE_PATH"] = "/auth/"
 
 import httpx
 import pytest

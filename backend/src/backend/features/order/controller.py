@@ -3,6 +3,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models import Order, OrderItem, User
+from backend.pagination import Paged, PageParams
 
 from . import schema, service
 
@@ -32,9 +33,9 @@ async def get_order(db: AsyncSession, order_id: int, viewer: User) -> schema.Ord
     return _to_out(order, items)
 
 
-async def list_orders(db: AsyncSession, user_id: UUID | None) -> list[schema.OrderOut]:
-    pairs = await service.list_orders(db, user_id)
-    return [_to_out(order, items) for order, items in pairs]
+async def list_orders(db: AsyncSession, user_id: UUID | None, params: PageParams) -> Paged[schema.OrderOut]:
+    pairs, total = await service.list_orders(db, user_id, params)
+    return Paged[schema.OrderOut](items=[_to_out(order, items) for order, items in pairs], total=total)
 
 
 async def change_status(db: AsyncSession, order_id: int, status: str) -> schema.OrderOut:

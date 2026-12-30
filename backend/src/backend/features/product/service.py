@@ -1,15 +1,19 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.errors import ConflictError, NotFoundError
 from backend.models import OrderItem, Product
+from backend.pagination import PageParams
 
 from .schema import ProductIn, ProductUpdate
 
 
-async def list_products(db: AsyncSession) -> list[Product]:
-    result = await db.execute(select(Product).order_by(Product.id))
-    return list(result.scalars().all())
+async def list_products(db: AsyncSession, params: PageParams) -> tuple[list[Product], int]:
+    total = await db.scalar(select(func.count()).select_from(Product))
+    result = await db.execute(
+        select(Product).order_by(Product.id).offset((params.page - 1) * params.limit).limit(params.limit)
+    )
+    return list(result.scalars().all()), total or 0
 
 
 async def get_product(db: AsyncSession, product_id: int) -> Product:

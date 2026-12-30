@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Link from "next/link";
+import { ArrowRight, ChevronRight } from "lucide-react";
+import { ProductGallery } from "@/components/product-gallery";
+import { ProductImage } from "@/components/product-image";
+import { ProductTabs } from "@/components/product-tabs";
 import { AddToCartButton } from "@/components/add-to-cart-button";
 import { CatalogFailure } from "@/components/catalog-error";
 import { BackLink, PageFrame, PageHeading, StockBadge } from "@/components/page-ui";
 import { formatCents } from "@/lib/format";
-import { getProduct } from "@/lib/products";
+import { getProduct, getProducts } from "@/lib/products";
 import type { ProductOut } from "@/api/types";
 
 type Props = { params: Promise<{ id: string }> };
@@ -20,20 +25,32 @@ export default async function ProductPage({ params }: Props) {
     return <PageFrame><BackLink href="/">All products</BackLink><PageHeading title="Product details"/><CatalogFailure message="Could not load this product. Please try again."/></PageFrame>;
   }
   if (!product) notFound();
-  return <PageFrame>
-    <BackLink href="/">All products</BackLink>
-    <div className="grid items-start gap-6 lg:grid-cols-[1.35fr_1fr] lg:gap-10">
-      <article className="panel min-w-0 px-6 py-9 sm:p-10 lg:p-12">
-        <StockBadge stock={product.stock_qty}/>
-        <h1 className="page-title mt-7">{product.name}</h1>
-        {product.description && <section className="mt-8 border-t pt-6"><h2 className="font-serif text-2xl font-medium">Product details</h2><p className="mt-4 whitespace-pre-line wrap-anywhere text-base leading-8 text-muted-foreground">{product.description}</p></section>}
-      </article>
-      <aside className="panel p-6 sm:p-8 lg:sticky lg:top-24">
-        <h2 className="font-serif text-2xl font-medium">Purchase</h2>
-        <p className="mt-4 wrap-anywhere text-4xl font-semibold tabular-nums tracking-tight">{formatCents(product.price_cents)}</p>
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t py-5"><span className="text-sm font-medium">Availability</span><StockBadge stock={product.stock_qty}/></div>
-        <AddToCartButton productId={product.id} stock={product.stock_qty}/>
-      </aside>
+  // Related products are a bonus: the page still works if the list request fails.
+  const related = (await getProducts().catch(() => [])).filter((p) => p.id !== product.id).slice(0, 4);
+  return <div className="site-container pt-4 pb-16 sm:pb-24">
+    <nav aria-label="Breadcrumb" className="mb-3 flex min-h-11 flex-wrap items-center gap-2 text-sm text-muted-foreground">
+      <Link href="/" className="hover:text-primary">Home</Link><ChevronRight className="size-3.5" aria-hidden="true" />
+      <span aria-current="page" className="wrap-anywhere text-foreground">{product.name}</span>
+    </nav>
+    <div className="grid items-start gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-11">
+      <ProductGallery product={product} />
+      <div className="min-w-0">
+        <h1 className="page-title">{product.name}</h1>
+        <div className="mt-3"><StockBadge stock={product.stock_qty} /></div>
+        <p className="mt-4 wrap-anywhere text-4xl font-bold tabular-nums tracking-tight">{formatCents(product.price_cents)}</p>
+        {product.description && <p className="mt-4 line-clamp-3 max-w-lg wrap-anywhere leading-7 text-muted-foreground">{product.description}</p>}
+        <div className="mt-6"><AddToCartButton productId={product.id} stock={product.stock_qty} /></div>
+      </div>
     </div>
-  </PageFrame>;
+    <ProductTabs description={product.description} details={[["Price", formatCents(product.price_cents)], ["Units in stock", String(product.stock_qty)], ["Product ID", String(product.id)]]} />
+    {related.length > 0 && <section className="mt-8" aria-labelledby="related-title">
+      <div className="mb-4 flex items-center justify-between gap-4"><h2 id="related-title" className="section-title">Related products</h2><Link href="/#products" className="text-link">View all <ArrowRight className="size-4" /></Link></div>
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{related.map((p) => <li key={p.id} className="min-w-0">
+        <Link href={`/products/${p.id}`} className="flex h-full items-center gap-4 rounded-xl border p-4 transition-colors hover:border-primary">
+          <ProductImage product={p} className="size-24 shrink-0 rounded-lg bg-tile p-1" />
+          <span className="min-w-0"><span className="line-clamp-2 wrap-anywhere text-sm font-semibold">{p.name}</span><span className="mt-1.5 block font-bold tabular-nums text-primary">{formatCents(p.price_cents)}</span></span>
+        </Link>
+      </li>)}</ul>
+    </section>}
+  </div>;
 }

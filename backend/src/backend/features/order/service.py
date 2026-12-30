@@ -1,10 +1,11 @@
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.errors import ConflictError, ForbiddenError, InsufficientStockError, NotFoundError
 from backend.models import Order, OrderItem, Product, User
+from backend.pagination import PageParams
 
 from .schema import CheckoutIn
 
@@ -53,18 +54,25 @@ async def get_order(db: AsyncSession, order_id: int, viewer: User) -> tuple[Orde
     return order, list(result.scalars().all())
 
 
-async def list_orders(db: AsyncSession, user_id: UUID | None) -> list[tuple[Order, list[OrderItem]]]:
+async def list_orders(
+    db: AsyncSession, user_id: UUID | None, params: PageParams
+) -> tuple[list[tuple[Order, list[OrderItem]]], int]:
     """List orders newest first; restrict to one buyer when user_id is given."""
     stmt = select(Order).order_by(Order.id.desc())
+    count_stmt = select(func.count()).select_from(Order)
     if user_id is not None:
         stmt = stmt.where(Order.user_id == user_id)
-    orders = list((await db.execute(stmt)).scalars().all())
+        count_stmt = count_stmt.where(Order.user_id == user_id)
+    total = await db.scalar(count_stmt) or 0
+    orders = list(
+        (await db.execute(stmt.offset((params.page - 1) * params.limit).limit(params.limit))).scalars().all()
+    )
     items_by_order: dict[int, list[OrderItem]] = {}
     if orders:
         result = await db.execute(select(OrderItem).where(OrderItem.order_id.in_([order.id for order in orders])))
         for item in result.scalars():
             items_by_order.setdefault(item.order_id, []).append(item)
-    return [(order, items_by_order.get(order.id, [])) for order in orders]
+    return [(order, items_by_order.get(order.id, [])) for order in orders], total
 
 
 async def transition(db: AsyncSession, order_id: int, new_status: str) -> tuple[Order, list[OrderItem]]:

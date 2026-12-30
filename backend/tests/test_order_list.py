@@ -37,9 +37,10 @@ async def test_list_my_orders_only_own(client, make_user, make_product, login, f
     resp = await client.get("/orders/me")
     assert resp.status_code == 200
     body = resp.json()
-    assert [order["id"] for order in body] == [my_order_id]
-    assert body[0]["total_cents"] == 1000
-    assert body[0]["items"] == [{"product_id": product["id"], "qty": 2, "unit_price_cents": 500}]
+    assert [order["id"] for order in body["items"]] == [my_order_id]
+    assert body["total"] == 1
+    assert body["items"][0]["total_cents"] == 1000
+    assert body["items"][0]["items"] == [{"product_id": product["id"], "qty": 2, "unit_price_cents": 500}]
 
 
 async def test_admin_list_sees_all_orders(client, make_user, make_product, login):
@@ -55,4 +56,14 @@ async def test_admin_list_sees_all_orders(client, make_user, make_product, login
     resp = await client.get("/orders")
     assert resp.status_code == 200
     body = resp.json()
-    assert [order["id"] for order in body] == [created.json()["id"]]
+    assert [order["id"] for order in body["items"]] == [created.json()["id"]]
+    assert body["total"] == 1
+
+
+async def test_orders_bad_page_params(client, make_user, login):
+    await make_user("admin@example.com", role="admin")
+    await login("admin@example.com")
+
+    resp = await client.get("/orders", params={"page": 0})
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "validation_error"

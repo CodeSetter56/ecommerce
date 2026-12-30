@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.deps import get_db, require_admin
 from backend.models import User
+from backend.pagination import Paged, PageParams
 
 from . import controller
 from .schema import ProductIn, ProductOut, ProductUpdate
@@ -10,9 +11,9 @@ from .schema import ProductIn, ProductOut, ProductUpdate
 router = APIRouter(prefix="/products", tags=["product"])
 
 
-@router.get("", response_model=list[ProductOut])
-async def list_products(db: AsyncSession = Depends(get_db)):
-    return await controller.list_products(db=db)
+@router.get("", response_model=Paged[ProductOut])
+async def list_products(params: PageParams = Depends(), db: AsyncSession = Depends(get_db)):
+    return await controller.list_products(db=db, params=params)
 
 
 @router.get("/{product_id}", response_model=ProductOut)

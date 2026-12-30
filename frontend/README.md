@@ -40,32 +40,16 @@ The fully implemented shadcn-style local primitives are in src/components/ui/ (B
 
 ## Design system
 
-- Source Serif 4 headings, Geist UI text and Geist Mono/tabular numbers.
-- Light theme: linen #F7F4EE, porcelain #FFFDFA, charcoal #242B27, forest #254D40, terracotta #A64E34; muted text #626B63; strong input border #827E72.
-- Dark theme: #171D19 background, #222B25 surface, #F4F1E8 text, #A9CFB6 primary, #E6A287 accent.
-- 4px spacing rhythm; 1320px effective maximum content width on desktop; 16/32/48px side padding by breakpoint.
-- Compact 6–12px component corners, 16px dialog/hero corners, quiet shadows.
-- 44px minimum button target, visible focus, responsive cards, reduced-motion support.
-- Catalogue grid 1/2/3/4 columns at 360/768/1024/1440px respectively.
-- Hero includes the first actual returned catalogue product if one exists, without labelling it as popular or inventing an offer.
-- The API has no image, category, shipping, review or discount fields. The text-first interface uses only actual records and does not display stock photography as product imagery.
+- White storefront with indigo (#5552C4) actions, grey product tiles, Geist type, light and dark themes.
+- Home: hero with a rotating product carousel (pauses on hover, focus, the pause button and reduced motion), stock filter pills, paginated grid.
+- Product: gallery, quantity, Add to cart, Buy now, Description/Details tabs, related products.
+- Admin: sidebar layout; `/admin/products` is a searchable, sortable, paginated table with CSV export.
+- Images are placeholders. The API has no image field: change `src/lib/product-image.ts` when it does.
+- Not shown because the API has no data for them: ratings, reviews, discounts, colours, categories, wishlist, shipping or warranty claims, newsletter.
 
-## Routes
+## Source layout
 
-| Route | UI |
-| --- | --- |
-| / | Editorial hero, actual product count, responsive catalogue, loading/empty/error states |
-| /products/[id] | Product details, price, real stock, original add-to-cart, cart link |
-| /cart | Responsive items, original quantity and remove controls, summary, price-availability handling |
-| /checkout | Review, original order payload and result-based feedback |
-| /login | Original email/password, submitting state, error feedback |
-| /register | Original email/username/password and validation attributes |
-| /orders/me | Customer order cards, totals, statuses and product-name lookup |
-| /admin | Registered users, responsive table/list, existing admin links |
-| /admin/products/new | Original name, description, cents and stock fields |
-| /admin/orders | Admin order list, links and totals |
-| /admin/orders/[id] | Buyer ID, items, total and original status actions |
-| unmatched routes | Accessible custom 404 |
+`app/`, `components/`, `lib/` and `__tests__/` exist both at the root and in `src/`. Next.js takes routes from the root `app/`, while `@/` imports resolve to `src/`. Keep the two copies identical, or remove the root copies.
 
 ## Fixes
 
@@ -112,11 +96,4 @@ No payment gateway or shipping feature was present in the original frontend; no 
 
 ## Verification completed for this delivery
 
-- Production Next.js build: passed with an isolated local test-backend base URL.
-- TypeScript: passed; ESLint: passed with no source warnings/errors.
-- Vitest: 7 test files, 19 tests passed (including all 10 original tests).
-- Chromium (isolated QA backend using the original unit test fixtures): checked all 11 routes plus unmatched-route UI at 360, 768, 1024 and 1440px. 48 route/viewport checks, no page-level horizontal overflow and no unexpected browser console errors or runtime exceptions.
-- Browser interaction checks passed: buyer login → add to cart → quantity change → checkout → order history; admin mark-as-paid status transition; dark-to-light theme switch; mobile drawer Escape dismissal and focus restoration.
-- Expected unauthenticated HTTP 401 responses are part of the original session protocol, not browser runtime failures.
-- The browser test backend, test screenshots and browser-only installation are not included in the production frontend. The original and regression Vitest fixtures remain only within the test suite. Live backend behavior and actual catalogue appearance still need acceptance testing with your own backend.
-- npm may report an upstream peer-version warning between the pre-existing React ESLint plugin and ESLint 10; the project lint command itself passed. Node types have been aligned to the installed Node 24/Vitest toolchain without changing app behavior.
+See VERIFICATION.md. The real backend was not available.

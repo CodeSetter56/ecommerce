@@ -57,8 +57,8 @@ Feature dir contract — every feature has exactly these four files:
 
 ## Dataflow — quick reference
 
-- Request path (dev): browser → `next.config` rewrite `/api/*` → `http://localhost:8000/api/*` → feature `routes.py` → `controller.py` → `service.py` → DB. Server pages fetch directly via `'use cache'` helpers in `src/lib/`; client components go through the typed client in `src/api/client.ts`.
-- Auth flow: login/register set httpOnly cookies (access 15 min, refresh 7 days limited to `/auth/`) → every request carries the access cookie → `get_current_user` decodes it and loads the user from DB. Refresh rotates at `/auth/refresh`; replaying a rotated token revokes all of that user's sessions.
+- Request path (dev): browser → `next.config` rewrite strips the `/api` prefix → backend at root (`http://localhost:8000/auth/...`) → feature `routes.py` → `controller.py` → `service.py` → DB. Server pages fetch directly via `'use cache'` helpers in `src/lib/`; client components go through the typed client in `src/api/client.ts`.
+- Auth flow: login/register set httpOnly cookies (access 2 min at path `/`, refresh 1 day limited to `/api/auth/`) → every request carries the access cookie → `get_current_user` decodes it and loads the user from DB. Refresh rotates at `/api/auth/refresh`; replaying a rotated token revokes all of that user's sessions.
 - Checkout flow: cart (localStorage context) → POST /orders with product ids + qtys → service re-prices from DB, decrements stock atomically (409 if insufficient), creates `pending` order + item snapshots → admin approves → `paid`. Cancel from `pending` restores stock.
 - Error shape (all failures): `{"detail": "...", "code": "..."}` — codes: `not_found`, `unauthorized`, `forbidden`, `conflict`, `insufficient_stock`, `validation_error` (422), `http_error`, `internal_error`.
 
@@ -72,8 +72,8 @@ Feature dir contract — every feature has exactly these four files:
 
 ## Auth & security
 
-- Login = JSON body `{email, password}`. Tokens are delivered as httpOnly cookies: `access_token` (path `/`) and `refresh_token` (path-limited to `/auth/`).
-- Access token: stateless JWT, 15 min. Refresh token: 7-day JWT whose jti hash is stored in `RefreshToken`; rotated on every refresh. Presenting a used or unknown refresh token revokes ALL of that user's sessions and returns 401 (theft detection). Logout revokes the current session and clears both cookies.
+- Login = JSON body `{email, password}`. Tokens are delivered as httpOnly cookies: `access_token` (path `/`) and `refresh_token` (path-limited to `/api/auth/`).
+- Access token: stateless JWT, 2 min. Refresh token: 1-day JWT whose jti hash is stored in `RefreshToken`; rotated on every refresh. Presenting a used or unknown refresh token revokes ALL of that user's sessions and returns 401 (theft detection). Logout revokes the current session and clears both cookies.
 - `get_current_user` decodes the access cookie, verifies type/expiry, loads the user from DB each request. `require_admin` checks role.
 
 ## Error handling
@@ -111,7 +111,7 @@ uv run ruff check . && uv run ruff format .
 
 # Frontend (from frontend/) — after backend is green
 npm install
-npm run dev                           # Next.js :3000, rewrites /api/* → http://localhost:8000/api/*
+npm run dev                           # Next.js :3000, rewrites /api/* → backend at root (http://localhost:8000/auth/...)
 npm test                              # Vitest + RTL
 npm run build                         # type-check + production bundle
 ```
@@ -121,6 +121,6 @@ npm run build                         # type-check + production bundle
 - All URLs/secrets live in `.env` (gitignored); `.env.example` is committed with placeholders. No hardcoded config values.
 - Python: ruff for lint+format; type hints on all public functions; no `Any` where a real type exists.
 - TS: strict mode, no `any`; API types mirror backend schemas (hand-written in `src/api/types.ts`).
-- Frontend: App Router — public storefront pages are Server Components (SSG/ISR, per-page metadata); interactive/auth/admin pages are Client Components with hooks. Features own state and API calls (TanStack Query); components stay presentational. All server data goes through the typed client in `src/api/`. `next.config` rewrites `/api/*` → `http://localhost:8000/api/*`; backend also enables CORS for split production deploys. Dark/light mode via CSS variables in `globals.css` (light block + `.dark` block) with a next-themes toggle — recoloring = editing one block.
+- Frontend: App Router — public storefront pages are Server Components (SSG/ISR, per-page metadata); interactive/auth/admin pages are Client Components with hooks. Features own state and API calls (TanStack Query); components stay presentational. All server data goes through the typed client in `src/api/`. `next.config` rewrites `/api/*` → backend at root (`http://localhost:8000/auth/...`); backend also enables CORS for split production deploys. Dark/light mode via CSS variables in `globals.css` (light block + `.dark` block) with a next-themes toggle — recoloring = editing one block.
 - Commits: one concern per commit; model + migration + tests land together.
 - Keep files under 200 lines; split before you hit it.

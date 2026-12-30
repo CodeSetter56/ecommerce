@@ -27,7 +27,7 @@ export default function CartPage() {
             const label = product?.name ?? "item";
             const known = catalog.isSuccess && product;
             return <li key={line.product_id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 py-5 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-x-4">
-              <div className="min-w-0"><p className="wrap-anywhere font-serif text-xl font-medium leading-tight">{product?.name ?? "(unavailable)"}</p>{known ? <p className="mt-2 wrap-anywhere text-sm text-muted-foreground" aria-label={`${product.name} unit price`}>{formatCents(product.price_cents)}</p> : <p className="mt-2 text-sm text-muted-foreground">Price unavailable</p>}</div>
+              <div className="min-w-0"><p className="wrap-anywhere text-lg font-semibold leading-tight">{product?.name ?? "(unavailable)"}</p>{known ? <p className="mt-2 wrap-anywhere text-sm text-muted-foreground" aria-label={`${product.name} unit price`}>{formatCents(product.price_cents)}</p> : <p className="mt-2 text-sm text-muted-foreground">Price unavailable</p>}</div>
               <span className="justify-self-end wrap-anywhere text-right font-semibold tabular-nums sm:col-start-3" aria-label={`${product?.name ?? "Item"} line total`}>{known ? formatCents(product.price_cents * line.qty) : "—"}</span>
               <div className="flex min-w-0 items-center gap-1 sm:col-start-2 sm:row-start-1 sm:gap-2">
                 <Button variant="outline" size="icon" aria-label={`Decrease ${label} quantity`} onClick={() => setQty(line.product_id, line.qty - 1, product?.stock_qty)}><Minus/></Button>
@@ -40,7 +40,7 @@ export default function CartPage() {
         </ul>
       </section>
       <aside className="panel grid gap-5 p-6 lg:sticky lg:top-24" aria-labelledby="cart-summary-title">
-        <h2 id="cart-summary-title" className="font-serif text-2xl font-medium">Order summary</h2>
+        <h2 id="cart-summary-title" className="text-xl font-bold">Order summary</h2>
         <div className="flex flex-wrap items-baseline justify-between gap-3 border-t pt-5"><span className="font-medium">Total</span><span aria-label="Cart total" className="wrap-anywhere text-2xl font-semibold tabular-nums">{catalog.total === null ? "Unavailable" : formatCents(catalog.total)}</span></div>
         {catalog.priced ? <Button asChild size="lg"><Link href="/checkout">Checkout <ArrowRight/></Link></Button> : <Button size="lg" disabled>Checkout <ArrowRight/></Button>}
         <Link href="/" className="text-link justify-center">Continue shopping</Link>

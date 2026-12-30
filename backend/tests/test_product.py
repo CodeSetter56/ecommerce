@@ -8,8 +8,27 @@ async def test_list_products_public(client, make_product):
     resp = await client.get("/products")
     assert resp.status_code == 200
     body = resp.json()
-    assert [prod["name"] for prod in body] == ["Alpha", "Beta"]
-    assert body[0]["price_cents"] == 500
+    assert [prod["name"] for prod in body["items"]] == ["Alpha", "Beta"]
+    assert body["total"] == 2
+    assert body["items"][0]["price_cents"] == 500
+
+
+async def test_list_products_pagination(client, make_product):
+    for i in range(5):
+        await make_product(f"P{i}", price_cents=100 + i)
+
+    resp = await client.get("/products", params={"page": 2, "limit": 2})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert [prod["name"] for prod in body["items"]] == ["P2", "P3"]
+    assert body["total"] == 5
+
+
+async def test_list_products_bad_page_params(client):
+    for params in ({"page": 0}, {"limit": 101}):
+        resp = await client.get("/products", params=params)
+        assert resp.status_code == 422
+        assert resp.json()["code"] == "validation_error"
 
 
 async def test_get_product_by_id(client, make_product):

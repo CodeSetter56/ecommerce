@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AccessDenied, BackLink, PageFrame, PageHeading, PageSkeleton } from "@/components/page-ui";
-import { AdminNav } from "@/components/admin-nav";
 
 export default function NewProductPage() {
   const { user, loading: authLoading } = useAuth();
@@ -36,7 +35,7 @@ export default function NewProductPage() {
       setError(message); toast.error(message);
     } finally { setSubmitting(false); }
   }
-  return <PageFrame><AdminNav/><BackLink href="/admin">Back to dashboard</BackLink><PageHeading title="New product" description="Create a product in the catalog."/>
+  return <PageFrame><BackLink href="/admin">Back to dashboard</BackLink><PageHeading title="New product" description="Create a product in the catalog."/>
     <section className="panel max-w-3xl p-5 sm:p-8">
       <form onSubmit={handleSubmit} className="grid gap-6" noValidate>
         <div className="grid gap-2"><Label htmlFor="name">Name</Label><Input id="name" name="name" value={name} onChange={(e) => setName(e.target.value)} required/></div>

@@ -4,7 +4,7 @@ const Card = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">>(({ cl
 Card.displayName = "Card";
 const CardHeader = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">>(({ className, ...props }, ref) => <div ref={ref} data-slot="card-header" className={cn("grid gap-2 min-w-0", className)} {...props} />);
 CardHeader.displayName = "CardHeader";
-const CardTitle = React.forwardRef<HTMLHeadingElement, React.ComponentProps<"h3">>(({ className, ...props }, ref) => <h3 ref={ref} data-slot="card-title" className={cn("font-serif text-2xl font-medium tracking-tight leading-tight wrap-anywhere", className)} {...props} />);
+const CardTitle = React.forwardRef<HTMLHeadingElement, React.ComponentProps<"h3">>(({ className, ...props }, ref) => <h3 ref={ref} data-slot="card-title" className={cn("text-xl font-bold tracking-tight leading-tight wrap-anywhere", className)} {...props} />);
 CardTitle.displayName = "CardTitle";
 const CardDescription = React.forwardRef<HTMLParagraphElement, React.ComponentProps<"p">>(({ className, ...props }, ref) => <p ref={ref} data-slot="card-description" className={cn("text-sm leading-relaxed text-muted-foreground wrap-anywhere", className)} {...props} />);
 CardDescription.displayName = "CardDescription";
