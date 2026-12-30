@@ -7,7 +7,7 @@ E-commerce app: React frontend + FastAPI backend on PostgreSQL. This file is the
 - Backend: Python 3.12+, FastAPI, SQLAlchemy 2.x async, Alembic, Pydantic v2
 - Auth: JSON-body login (`{email, password}`), JWT access tokens (PyJWT), bcrypt passwords, httpOnly cookies
 - Database: PostgreSQL 16 via asyncpg; docker-compose for local dev
-- Frontend: Vite + React 18 + TypeScript, React Router, TanStack Query
+- Frontend: Next.js App Router (Next 16) + React 19 + TypeScript strict; Tailwind v4 + shadcn/ui; TanStack Query (+ Context for cart); next-themes for dark/light
 - Tests: pytest + httpx (backend), Vitest + React Testing Library (frontend)
 
 ## Layout
@@ -33,7 +33,9 @@ ecommerce/
 │   ├── seed.py                   # sample users + products (dev/tests); no admin — promote a user manually in DB
 │   ├── tests/                    # mirrors features/: conftest + test_*.py per feature
 │   └── pyproject.toml            # deps, ruff, pytest config (uv-managed)
-├── frontend/                     # built after backend is green; see Frontend rules
+├── frontend/                     # Next.js App Router app; built after backend is green
+│   ├── src/app/                  # routes: server pages (storefront), client pages (auth/cart/admin)
+│   └── src/api/                  # typed client + types.ts mirroring backend schemas
 └── docker-compose.yml            # postgres:16 on localhost:5432
 ```
 
@@ -93,9 +95,9 @@ uv run ruff check . && uv run ruff format .
 
 # Frontend (from frontend/) — after backend is green
 npm install
-npm run dev                           # Vite :5173, proxies /api → :8000
+npm run dev                           # Next.js :3000, rewrites /api/* → http://localhost:8000/api/*
 npm test                              # Vitest + RTL
-npm run build                         # tsc type-check + production bundle
+npm run build                         # type-check + production bundle
 ```
 
 ## Conventions
@@ -103,6 +105,6 @@ npm run build                         # tsc type-check + production bundle
 - All URLs/secrets live in `.env` (gitignored); `.env.example` is committed with placeholders. No hardcoded config values.
 - Python: ruff for lint+format; type hints on all public functions; no `Any` where a real type exists.
 - TS: strict mode, no `any`; API types mirror backend schemas (hand-written in `src/api/types.ts`).
-- Frontend: pages render features; features own state and API calls (TanStack Query); components stay presentational. All server data goes through the typed client in `src/api/`. Vite dev proxy `/api` → `http://localhost:8000`; backend also enables CORS for split production deploys.
+- Frontend: App Router — public storefront pages are Server Components (SSG/ISR, per-page metadata); interactive/auth/admin pages are Client Components with hooks. Features own state and API calls (TanStack Query); components stay presentational. All server data goes through the typed client in `src/api/`. `next.config` rewrites `/api/*` → `http://localhost:8000/api/*`; backend also enables CORS for split production deploys. Dark/light mode via CSS variables in `globals.css` (light block + `.dark` block) with a next-themes toggle — recoloring = editing one block.
 - Commits: one concern per commit; model + migration + tests land together.
 - Keep files under 200 lines; split before you hit it.

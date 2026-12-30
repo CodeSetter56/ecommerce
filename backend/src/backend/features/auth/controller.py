@@ -10,15 +10,22 @@ from backend.errors import UnauthorizedError
 from . import schema, service
 
 
+
 def _set_cookies(response: Response, access: str, refresh: str) -> None:
     response.set_cookie(
-        "access_token", access, max_age= settings.access_token_minutes * 60, path="/", httponly=True, samesite="lax"
+        "access_token",
+        access,
+        max_age=settings.access_token_minutes * 60,
+        path="/",
+        httponly=True,
+        samesite="lax",
     )
+
     response.set_cookie(
         "refresh_token",
         refresh,
         max_age=settings.refresh_token_days * 86400,
-        path="/auth/",
+        path="/api/auth/",
         httponly=True,
         samesite="lax",
     )
@@ -26,7 +33,11 @@ def _set_cookies(response: Response, access: str, refresh: str) -> None:
 
 def _clear_cookies(response: Response) -> None:
     response.delete_cookie("access_token", path="/")
+    response.delete_cookie("refresh_token", path="/api/auth/")
+
+    # Remove the old cookie created with the previous path.
     response.delete_cookie("refresh_token", path="/auth/")
+
 
 
 async def register(db: AsyncSession, body: schema.RegisterRequest, response: Response) -> schema.UserOut:
