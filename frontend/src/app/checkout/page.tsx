@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ApiError, orderApi } from "@/api/client";
+import { ApiError, NETWORK_ERROR, orderApi } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
 import { useCart } from "@/cart/CartProvider";
 import { useCartCatalog } from "@/cart/use-cart-catalog";
@@ -19,15 +19,15 @@ export default function CheckoutPage() {
   const catalog = useCartCatalog(lines);
   const mutation = useMutation({
     mutationFn: () => orderApi.checkout({ items: lines.map((l) => ({ product_id: l.product_id, qty: l.qty })) }),
-    onSuccess: () => { clear(); toast.success("Order placed"); router.push("/orders/me"); },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Something went wrong. Try again."),
+    onSuccess: ({ message }) => { clear(); toast.success(message); router.push("/orders/me"); },
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : NETWORK_ERROR),
   });
   useEffect(() => { if (!authLoading && !user) router.replace("/login"); }, [authLoading, user, router]);
   if (authLoading || !hydrated) return <PageSkeleton title="Checkout"/>;
   if (!user) return <PageFrame><PageHeading title="Checkout"/><EmptyState locked title="Sign in to continue" description="You must be signed in to check out." href="/login" action="Log in"/></PageFrame>;
   if (lines.length === 0) return <PageFrame><PageHeading title="Checkout"/><EmptyState title="Your cart is empty — nothing to check out." href="/" action="Back to products"/></PageFrame>;
   if (catalog.isPending) return <PageSkeleton title="Checkout"/>;
-  const error = mutation.error instanceof ApiError ? mutation.error.message : "Something went wrong. Try again.";
+  const error = mutation.error instanceof ApiError ? mutation.error.message : NETWORK_ERROR;
   return <PageFrame>
     <BackLink href="/cart">Back to cart</BackLink>
     <PageHeading title="Checkout" description="Review the items in your order before placing it."/>

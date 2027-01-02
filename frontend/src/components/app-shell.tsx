@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetDescription, SheetClose } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { NETWORK_ERROR } from "@/api/client";
 
 const adminLinks = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
@@ -27,7 +28,7 @@ function SearchForm({ className }: { className: string }) {
   return <form role="search" className={className} onSubmit={(e) => {
     e.preventDefault();
     const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
-    router.push(q ? `/?q=${encodeURIComponent(q)}#products` : "/#products");
+    router.push(q ? `/products?q=${encodeURIComponent(q)}` : "/products");
   }}>
     <label className="relative block">
       <span className="sr-only">Search products</span>
@@ -54,12 +55,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (signingOut) return;
     setSigningOut(true);
     try {
-      await logout();
+      const message = await logout();
       setOpen(false);
-      toast.success("Signed out");
+      toast.success(message);
       router.push("/");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not sign out. Try again.");
+      toast.error(error instanceof Error ? error.message : NETWORK_ERROR);
     } finally {
       setSigningOut(false);
     }
@@ -127,7 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <SearchForm className="mx-4 hidden min-w-0 flex-1 md:block" />
         <nav className="ml-auto hidden items-center gap-1 lg:flex" aria-label="Main navigation">
           <Link href="/" className="nav-link" aria-current={current("/")}>Home</Link>
-          <Link href="/#products" className="nav-link">Products</Link>
+          <Link href="/products" className="nav-link">Products</Link>
           {user && <Link href="/orders/me" className="nav-link" aria-current={current("/orders/me")}>Orders</Link>}
           {isAdmin && <Link href="/admin" className="nav-link">Admin</Link>}
         </nav>
@@ -143,7 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <footer className="border-t bg-muted/60">
       <div className="site-container grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div><Brand /><p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">Browse products, manage your cart and track your orders.</p></div>
-        <FooterColumn title="Shop" links={[["All products", "/#products"], ["Cart", "/cart"]]} />
+        <FooterColumn title="Shop" links={[["All products", "/products"], ["Cart", "/cart"]]} />
         <FooterColumn title="Account" links={user ? [["My orders", "/orders/me"]] : [["Log in", "/login"], ["Register", "/register"]]} />
         {isAdmin && <FooterColumn title="Admin" links={adminLinks.map((l) => [l.label, l.href])} />}
       </div>

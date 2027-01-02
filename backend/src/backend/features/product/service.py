@@ -1,17 +1,27 @@
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.errors import ConflictError, NotFoundError
 from backend.models import OrderItem, Product
-from backend.pagination import PageParams
 
-from .schema import ProductIn, ProductUpdate
+from .schema import ProductIn, ProductListParams, ProductUpdate
 
 
-async def list_products(db: AsyncSession, params: PageParams) -> tuple[list[Product], int]:
-    total = await db.scalar(select(func.count()).select_from(Product))
+async def list_products(db: AsyncSession, params: ProductListParams) -> tuple[list[Product], int]:
+    stmt = select(Product)
+    if params.q and params.q.strip():
+        needle = f"%{params.q.strip()}%"
+        stmt = stmt.where(or_(Product.name.ilike(needle), Product.description.ilike(needle)))
+    if params.stock == "in":
+        stmt = stmt.where(Product.stock_qty > 0)
+    elif params.stock == "low":
+        stmt = stmt.where(and_(Product.stock_qty > 0, Product.stock_qty <= 5))
+    elif params.stock == "out":
+        stmt = stmt.where(Product.stock_qty <= 0)
+    total = await db.scalar(select(func.count()).select_from(stmt.subquery()))
+    id_order = Product.id.desc() if params.order == "desc" else Product.id.asc()
     result = await db.execute(
-        select(Product).order_by(Product.id).offset((params.page - 1) * params.limit).limit(params.limit)
+        stmt.order_by(id_order).offset((params.page - 1) * params.limit).limit(params.limit)
     )
     return list(result.scalars().all()), total or 0
 

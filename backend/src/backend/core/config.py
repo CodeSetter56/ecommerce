@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     jwt_secret: str
     access_token_minutes: int = 2
     refresh_token_days: int = 1
+    refresh_cookie_path: str = "/api/auth/"
     cors_origins: list[str] = ["http://localhost:5173"]
 
 

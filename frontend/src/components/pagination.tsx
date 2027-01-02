@@ -1,24 +1,27 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-/** 1 … 4 5 6 … 20 */
-function pageList(page: number, count: number): (number | "gap")[] {
-  const keep = [...new Set([1, page - 1, page, page + 1, count])].filter((n) => n >= 1 && n <= count).sort((a, b) => a - b);
-  return keep.flatMap((n, i) => (i > 0 && n - keep[i - 1] > 1 ? ["gap" as const, n] : [n]));
-}
-
-export function paginate<T>(items: T[], page: number, size: number) {
-  const count = Math.max(1, Math.ceil(items.length / size));
-  const current = Math.min(Math.max(1, page), count);
-  return { count, current, start: (current - 1) * size, visible: items.slice((current - 1) * size, current * size) };
-}
-
+/** Always-visible pager: first / prev / current-total indicator / next / last. */
 export function Pagination({ page, count, onChange }: { page: number; count: number; onChange: (page: number) => void }) {
-  if (count < 2) return null;
   return <nav aria-label="Pagination" className="mt-8 flex flex-wrap items-center justify-center gap-1.5">
+    <Button variant="ghost" size="icon" aria-label="First page" disabled={page === 1} onClick={() => onChange(1)}><ChevronsLeft /></Button>
     <Button variant="ghost" size="icon" aria-label="Previous page" disabled={page === 1} onClick={() => onChange(page - 1)}><ChevronLeft /></Button>
-    {pageList(page, count).map((n, i) => n === "gap" ? <span key={`gap-${i}`} className="px-2 text-muted-foreground">…</span> :
-      <Button key={n} size="icon" variant={n === page ? "default" : "outline"} className={n === page ? "" : "border-border"} aria-current={n === page ? "page" : undefined} aria-label={`Page ${n}`} onClick={() => onChange(n)}>{n}</Button>)}
+    <span aria-current="page" className="px-2 text-sm tabular-nums">{page}/{count}</span>
     <Button variant="ghost" size="icon" aria-label="Next page" disabled={page === count} onClick={() => onChange(page + 1)}><ChevronRight /></Button>
+    <Button variant="ghost" size="icon" aria-label="Last page" disabled={page === count} onClick={() => onChange(count)}><ChevronsRight /></Button>
+  </nav>;
+}
+
+/** Server-safe pager: renders plain Links, so it works in RSC pages. */
+export function ServerPagination({ page, count, makeHref }: { page: number; count: number; makeHref: (page: number) => string }) {
+  const icon = buttonVariants({ variant: "ghost", size: "icon" });
+  return <nav aria-label="Pagination" className="mt-8 flex flex-wrap items-center justify-center gap-1.5">
+    <Link href={makeHref(1)} aria-label="First page" className={cn(icon, page === 1 && "pointer-events-none opacity-55")}><ChevronsLeft /></Link>
+    <Link href={makeHref(page - 1)} aria-label="Previous page" className={cn(icon, page === 1 && "pointer-events-none opacity-55")}><ChevronLeft /></Link>
+    <span aria-current="page" className="px-2 text-sm tabular-nums">{page}/{count}</span>
+    <Link href={makeHref(page + 1)} aria-label="Next page" className={cn(icon, page === count && "pointer-events-none opacity-55")}><ChevronRight /></Link>
+    <Link href={makeHref(count)} aria-label="Last page" className={cn(icon, page === count && "pointer-events-none opacity-55")}><ChevronsRight /></Link>
   </nav>;
 }

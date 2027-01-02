@@ -19,7 +19,7 @@ export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault(); setError(null); setSubmitting(true);
-    try { await register({ email, username, password }); toast.success("Account created"); router.push("/"); }
+    try { const message = await register({ email, username, password }); toast.success(message); router.push("/"); }
     catch (err) { const message = err instanceof Error ? err.message : "Something went wrong. Try again."; setError(message); toast.error(message); }
     finally { setSubmitting(false); }
   }

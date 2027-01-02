@@ -28,7 +28,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   // Logged-in session — no redirect for these tests.
   api.me.mockResolvedValue(buyer);
-  api.list.mockResolvedValue(products);
+  api.list.mockResolvedValue({ items: products, total: products.length });
 });
 
 describe("checkout submit", () => {
@@ -44,7 +44,7 @@ describe("checkout submit", () => {
         { product_id: 2, qty: 1, unit_price_cents: 500 },
       ],
     };
-    api.checkout.mockResolvedValue(order);
+    api.checkout.mockResolvedValue({ data: order, message: "Order placed" });
 
     render(<Providers><CheckoutPage /></Providers>);
 

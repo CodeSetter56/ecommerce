@@ -18,7 +18,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault(); setError(null); setSubmitting(true);
-    try { await login({ email, password }); toast.success("Logged in"); router.push("/"); }
+    try { const message = await login({ email, password }); toast.success(message); router.push("/"); }
     catch (err) { const message = err instanceof Error ? err.message : "Something went wrong. Try again."; setError(message); toast.error(message); }
     finally { setSubmitting(false); }
   }

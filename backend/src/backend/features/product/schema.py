@@ -1,4 +1,16 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
+
+from backend.pagination import PageParams
+
+
+class ProductListParams(PageParams):
+    """GET /products query params: pagination + optional search/stock filters."""
+
+    q: str | None = Field(default=None, max_length=100)
+    stock: Literal["in", "low", "out"] | None = None
+    order: Literal["asc", "desc"] = "asc"
 
 
 class ProductIn(BaseModel):

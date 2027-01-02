@@ -22,6 +22,7 @@ ecommerce/
 │   │   ├── models.py             # ALL ORM tables: User, Product, Order, OrderItem, RefreshToken
 │   │   ├── errors.py             # AppError hierarchy — the only place status codes live
 │   │   ├── deps.py               # get_db, get_current_user (access-token cookie), require_admin
+│   │   ├── pagination.py         # PageParams + Paged[T] {items, total} — every list endpoint paged
 │   │   ├── core/
 │   │   │   ├── config.py         # pydantic-settings loaded from .env
 │   │   │   └── security.py       # bcrypt hash/verify, create/decode access+refresh JWTs
@@ -60,6 +61,7 @@ Feature dir contract — every feature has exactly these four files:
 - Request path (dev): browser → `next.config` rewrite strips the `/api` prefix → backend at root (`http://localhost:8000/auth/...`) → feature `routes.py` → `controller.py` → `service.py` → DB. Server pages fetch directly via `'use cache'` helpers in `src/lib/`; client components go through the typed client in `src/api/client.ts`.
 - Auth flow: login/register set httpOnly cookies (access 2 min at path `/`, refresh 1 day limited to `/api/auth/`) → every request carries the access cookie → `get_current_user` decodes it and loads the user from DB. Refresh rotates at `/api/auth/refresh`; replaying a rotated token revokes all of that user's sessions.
 - Checkout flow: cart (localStorage context) → POST /orders with product ids + qtys → service re-prices from DB, decrements stock atomically (409 if insufficient), creates `pending` order + item snapshots → admin approves → `paid`. Cancel from `pending` restores stock.
+- Pagination: every list endpoint takes `page` (1-based, default 1) + `limit` (default 20, max 100) and returns `{items, total}`. `/products` also accepts optional `q` (name search) + `stock` ("in"/"out"). Ordering: users by username, products by id, orders newest first with stable ID tie-breaker. Frontend client exposes paged methods + `fetchAllPages` (loops limit=100 until total); page+limit go in TanStack Query keys so each page caches independently.
 - Error shape (all failures): `{"detail": "...", "code": "..."}` — codes: `not_found`, `unauthorized`, `forbidden`, `conflict`, `insufficient_stock`, `validation_error` (422), `http_error`, `internal_error`.
 
 ## Domain model

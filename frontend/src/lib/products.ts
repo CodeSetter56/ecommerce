@@ -1,4 +1,6 @@
-import type { ProductOut } from "@/api/types";
+import type { Paged, ProductOut } from "@/api/types";
+
+export interface ProductQuery { page?: number; limit?: number; q?: string; stock?: "in" | "low" | "out"; order?: "asc" | "desc"; }
 
 export class CatalogError extends Error {
   constructor(public readonly status?: number) {
@@ -23,10 +25,13 @@ async function fetchJson<T>(path: string, allowNotFound = false): Promise<T | nu
     throw new CatalogError(res.status);
   }
 }
-export async function getProducts(): Promise<ProductOut[]> {
-  const products = await fetchJson<ProductOut[]>("/products");
-  if (!Array.isArray(products)) throw new CatalogError();
-  return products;
+export async function getProducts(params: ProductQuery = {}): Promise<Paged<ProductOut>> {
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) if (value !== undefined) qs.set(key, String(value));
+  const s = qs.toString();
+  const data = await fetchJson<Paged<ProductOut>>(`/products${s ? `?${s}` : ""}`);
+  if (!data || !Array.isArray(data.items)) throw new CatalogError();
+  return { items: data.items, total: typeof data.total === "number" ? data.total : data.items.length };
 }
 export async function getProduct(id: string): Promise<ProductOut | null> {
   return fetchJson<ProductOut>(`/products/${id}`, true);

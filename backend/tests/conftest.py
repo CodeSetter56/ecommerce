@@ -130,10 +130,12 @@ async def make_user(engine: AsyncEngine):
 
 @pytest.fixture
 async def make_product(engine: AsyncEngine):
-    async def _make(name: str = "Test Product", price_cents: int = 1000, stock_qty: int = 10) -> dict:
+    async def _make(
+        name: str = "Test Product", price_cents: int = 1000, stock_qty: int = 10, description: str = ""
+    ) -> dict:
         factory = async_sessionmaker(engine, expire_on_commit=False)
         async with factory() as session:
-            product = Product(name=name, description="", price_cents=price_cents, stock_qty=stock_qty)
+            product = Product(name=name, description=description, price_cents=price_cents, stock_qty=stock_qty)
             session.add(product)
             await session.commit()
             await session.refresh(product)

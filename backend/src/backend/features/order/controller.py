@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models import Order, OrderItem, User
-from backend.pagination import Paged, PageParams
+from backend.pagination import Mutated, Paged, PageParams
 
 from . import schema, service
 
@@ -23,9 +23,9 @@ def _to_out(order: Order, items: list[OrderItem]) -> schema.OrderOut:
     )
 
 
-async def checkout(db: AsyncSession, user_id: UUID, data: schema.CheckoutIn) -> schema.OrderOut:
+async def checkout(db: AsyncSession, user_id: UUID, data: schema.CheckoutIn) -> Mutated[schema.OrderOut]:
     order, items = await service.checkout(db, user_id, data)
-    return _to_out(order, items)
+    return Mutated(data=_to_out(order, items), message="Order placed")
 
 
 async def get_order(db: AsyncSession, order_id: int, viewer: User) -> schema.OrderOut:
@@ -38,6 +38,6 @@ async def list_orders(db: AsyncSession, user_id: UUID | None, params: PageParams
     return Paged[schema.OrderOut](items=[_to_out(order, items) for order, items in pairs], total=total)
 
 
-async def change_status(db: AsyncSession, order_id: int, status: str) -> schema.OrderOut:
+async def change_status(db: AsyncSession, order_id: int, status: str) -> Mutated[schema.OrderOut]:
     order, items = await service.transition(db, order_id, status)
-    return _to_out(order, items)
+    return Mutated(data=_to_out(order, items), message=f"Order marked as {status}")

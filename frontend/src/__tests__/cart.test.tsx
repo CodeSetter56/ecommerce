@@ -22,7 +22,7 @@ function seedCart(lines: { product_id: number; qty: number }[]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  api.list.mockResolvedValue(products);
+  api.list.mockResolvedValue({ items: products, total: products.length });
 });
 
 describe("cart page", () => {

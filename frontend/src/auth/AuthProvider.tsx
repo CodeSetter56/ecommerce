@@ -11,9 +11,10 @@ interface AuthContextValue {
   user: UserOut | null;
   /** True while the initial session restore (GET /users/me) is in flight. */
   loading: boolean;
-  login: (body: LoginRequest) => Promise<void>;
-  register: (body: RegisterRequest) => Promise<void>;
-  logout: () => Promise<void>;
+  /** Resolves with the backend's success message for toasts. */
+  login: (body: LoginRequest) => Promise<string>;
+  register: (body: RegisterRequest) => Promise<string>;
+  logout: () => Promise<string>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -40,21 +41,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const login = useCallback(async (body: LoginRequest) => {
-    const nextUser = await authApi.login(body);
+    const { data, message } = await authApi.login(body);
     clearPrivateQueries();
-    setUser(nextUser);
+    setUser(data);
+    return message;
   }, [clearPrivateQueries]);
 
   const register = useCallback(async (body: RegisterRequest) => {
-    const nextUser = await authApi.register(body);
+    const { data, message } = await authApi.register(body);
     clearPrivateQueries();
-    setUser(nextUser);
+    setUser(data);
+    return message;
   }, [clearPrivateQueries]);
 
   const logout = useCallback(async () => {
-    await authApi.logout();
+    const { message } = await authApi.logout();
     clearPrivateQueries();
     setUser(null);
+    return message;
   }, [clearPrivateQueries]);
 
   const value = useMemo(

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ProductOut } from "@/api/types";
 import { formatCents } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,6 @@ const INTERVAL_MS = 4000;
 
 export function HeroCarousel({ products }: { products: ProductOut[] }) {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
   const [engaged, setEngaged] = useState(false);
   const total = products.length;
   const current = index % total;
@@ -19,13 +18,13 @@ export function HeroCarousel({ products }: { products: ProductOut[] }) {
   const go = (step: number) => setIndex((current + step + total) % total);
 
   useEffect(() => {
-    if (paused || engaged || total < 2) return;
+    if (engaged || total < 2) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const id = window.setTimeout(() => setIndex((i) => (i + 1) % total), INTERVAL_MS);
     return () => window.clearTimeout(id);
-  }, [index, paused, engaged, total]);
+  }, [index, engaged, total]);
 
-  return <section aria-roledescription="carousel" aria-label="Products from the catalogue" className="flex min-w-0 flex-col justify-center gap-3 p-5 sm:p-8"
+  return <section aria-roledescription="carousel" aria-label="Products from the catalogue" className="relative flex min-w-0 flex-col justify-center gap-3 p-5 sm:p-8"
     onMouseEnter={() => setEngaged(true)} onMouseLeave={() => setEngaged(false)}
     onFocus={() => setEngaged(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setEngaged(false); }}>
     <div key={product.id} className="slide-in" role="group" aria-roledescription="slide" aria-label={`${current + 1} of ${total}`}>
@@ -37,13 +36,9 @@ export function HeroCarousel({ products }: { products: ProductOut[] }) {
         </span>
       </Link>
     </div>
-    {total > 1 && <div className="flex items-center justify-between gap-2">
-      <div className="flex items-center gap-1.5" aria-hidden="true">{products.map((p, i) => <span key={p.id} className={`h-1.5 rounded-full transition-all ${i === current ? "w-6 bg-primary" : "w-1.5 bg-input/50"}`} />)}</div>
-      <div className="flex gap-1">
-        <Button variant="ghost" size="icon" aria-label="Previous product" onClick={() => go(-1)}><ChevronLeft /></Button>
-        <Button variant="ghost" size="icon" aria-label={paused ? "Start rotation" : "Pause rotation"} onClick={() => setPaused(!paused)}>{paused ? <Play /> : <Pause />}</Button>
-        <Button variant="ghost" size="icon" aria-label="Next product" onClick={() => go(1)}><ChevronRight /></Button>
-      </div>
-    </div>}
+    {total > 1 && <>
+      <Button variant="ghost" size="icon" aria-label="Previous product" onClick={() => go(-1)} className="absolute left-0 top-1/2 -translate-y-1/2 rounded-full bg-background/70 shadow-sm backdrop-blur-sm"><ChevronLeft /></Button>
+      <Button variant="ghost" size="icon" aria-label="Next product" onClick={() => go(1)} className="absolute right-0 top-1/2 -translate-y-1/2 rounded-full bg-background/70 shadow-sm backdrop-blur-sm"><ChevronRight /></Button>
+    </>}
   </section>;
 }

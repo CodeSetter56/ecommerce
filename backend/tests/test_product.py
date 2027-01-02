@@ -31,6 +31,58 @@ async def test_list_products_bad_page_params(client):
         assert resp.json()["code"] == "validation_error"
 
 
+async def test_list_products_order_desc(client, make_product):
+    for i in range(5):
+        await make_product(f"P{i}", price_cents=100 + i)
+
+    resp = await client.get("/products", params={"order": "desc"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert [prod["name"] for prod in body["items"]] == ["P4", "P3", "P2", "P1", "P0"]
+
+    resp = await client.get("/products", params={"order": "desc", "page": 2, "limit": 2})
+    assert [prod["name"] for prod in resp.json()["items"]] == ["P2", "P1"]
+
+
+async def test_list_products_bad_order(client):
+    resp = await client.get("/products", params={"order": "sideways"})
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "validation_error"
+
+
+async def test_list_products_search_name_and_description(client, make_product):
+    await make_product("Mechanical Keyboard", price_cents=8999)
+    await make_product("Wireless Mouse", price_cents=3999)
+    await make_product("Cable", description="Braided USB-C cable.", price_cents=1499)
+
+    resp = await client.get("/products", params={"q": "KEY"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert [prod["name"] for prod in body["items"]] == ["Mechanical Keyboard"]
+    assert body["total"] == 1
+
+    resp = await client.get("/products", params={"q": "usb-c"})
+    assert [prod["name"] for prod in resp.json()["items"]] == ["Cable"]
+
+
+async def test_list_products_stock_filter(client, make_product):
+    await make_product("In Stock", stock_qty=50)
+    await make_product("Low Stock", stock_qty=3)
+    await make_product("Out of Stock", stock_qty=0)
+
+    for stock, names in [("in", ["In Stock", "Low Stock"]), ("low", ["Low Stock"]), ("out", ["Out of Stock"])]:
+        resp = await client.get("/products", params={"stock": stock})
+        assert resp.status_code == 200
+        body = resp.json()
+        assert [prod["name"] for prod in body["items"]] == names
+
+
+async def test_list_products_bad_stock_value(client):
+    resp = await client.get("/products", params={"stock": "bogus"})
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "validation_error"
+
+
 async def test_get_product_by_id(client, make_product):
     product = await make_product("One", price_cents=1234)
 
@@ -74,9 +126,11 @@ async def test_create_as_admin(client, make_user):
     )
     assert resp.status_code == 201
     body = resp.json()
-    assert body["name"] == "New"
-    assert body["price_cents"] == 999
-    assert body["stock_qty"] == 7
+    assert body["message"] == "Product created"
+    data = body["data"]
+    assert data["name"] == "New"
+    assert data["price_cents"] == 999
+    assert data["stock_qty"] == 7
 
 
 async def test_create_validation_error(client, make_user):
@@ -100,8 +154,9 @@ async def test_update_product_as_admin(client, make_user, make_product):
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert body["name"] == "Renamed"
-    assert body["price_cents"] == 250
+    assert body["message"] == "Product updated"
+    assert body["data"]["name"] == "Renamed"
+    assert body["data"]["price_cents"] == 250
 
 
 async def test_update_partial_only_price(client, make_user, make_product):
@@ -111,11 +166,11 @@ async def test_update_partial_only_price(client, make_user, make_product):
 
     resp = await client.put(f"/products/{product['id']}", json={"price_cents": 555})
     assert resp.status_code == 200
-    body = resp.json()
-    assert body["name"] == "Partial"
-    assert body["description"] == ""
-    assert body["price_cents"] == 555
-    assert body["stock_qty"] == 10
+    data = resp.json()["data"]
+    assert data["name"] == "Partial"
+    assert data["description"] == ""
+    assert data["price_cents"] == 555
+    assert data["stock_qty"] == 10
 
 
 async def test_update_validation_error(client, make_user):
@@ -132,7 +187,10 @@ async def test_delete_product_as_admin(client, make_user, make_product):
     product = await make_product("Delete Me")
 
     resp = await client.delete(f"/products/{product['id']}")
-    assert resp.status_code == 204
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["data"] is None
+    assert body["message"] == "Product deleted"
 
     gone = await client.get(f"/products/{product['id']}")
     assert gone.status_code == 404

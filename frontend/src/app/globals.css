@@ -127,7 +127,7 @@
   .slide-in { animation: slide-in .5s cubic-bezier(.22,.61,.36,1) both; }
   .pill { min-height: 44px; padding: 0 24px; border-radius: 999px; border: 1px solid var(--border); font-size: .875rem; font-weight: 500; transition: background-color .15s; }
   .pill:hover { background: var(--secondary); }
-  .pill[aria-pressed="true"] { background: var(--foreground); border-color: var(--foreground); color: var(--background); }
+  .pill[data-active="true"] { background: var(--foreground); border-color: var(--foreground); color: var(--background); }
   .data-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .875rem; }
   .data-table th { background: var(--secondary); font-weight: 600; white-space: nowrap; padding: 12px 16px; }
   .data-table td { padding: 12px 16px; border-top: 1px solid var(--border); vertical-align: middle; }

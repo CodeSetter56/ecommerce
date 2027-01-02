@@ -21,9 +21,11 @@ async def test_checkout_creates_pending_order_and_decrements_stock(client, make_
     resp = await client.post("/orders", json={"items": [{"product_id": product["id"], "qty": 3}]})
     assert resp.status_code == 201
     body = resp.json()
-    assert body["status"] == "pending"
-    assert body["total_cents"] == 3000
-    assert body["items"] == [{"product_id": product["id"], "qty": 3, "unit_price_cents": 1000}]
+    assert body["message"] == "Order placed"
+    data = body["data"]
+    assert data["status"] == "pending"
+    assert data["total_cents"] == 3000
+    assert data["items"] == [{"product_id": product["id"], "qty": 3, "unit_price_cents": 1000}]
 
     stock = await client.get(f"/products/{product['id']}")
     assert stock.json()["stock_qty"] == 7
@@ -69,7 +71,7 @@ async def test_get_order_forbidden_for_other_buyer(client, make_user, make_produ
     await login(owner["email"])
 
     created = await client.post("/orders", json={"items": [{"product_id": product["id"], "qty": 1}]})
-    order_id = created.json()["id"]
+    order_id = created.json()["data"]["id"]
 
     async with fresh_client() as other_client:
         await other_client.post(
@@ -85,7 +87,7 @@ async def test_status_change_requires_admin(client, make_user, make_product, log
     await login(buyer["email"])
 
     created = await client.post("/orders", json={"items": [{"product_id": product["id"], "qty": 1}]})
-    order_id = created.json()["id"]
+    order_id = created.json()["data"]["id"]
 
     resp = await client.post(f"/orders/{order_id}/status", json={"status": "paid"})
     assert resp.status_code == 403
@@ -98,7 +100,7 @@ async def test_invalid_transition_conflict(client, make_user, make_product, logi
     await login(buyer["email"])
 
     created = await client.post("/orders", json={"items": [{"product_id": product["id"], "qty": 1}]})
-    order_id = created.json()["id"]
+    order_id = created.json()["data"]["id"]
 
     # Admin attempts to skip paid: pending -> shipped is not allowed.
     await login(admin["email"])
@@ -113,11 +115,12 @@ async def test_cancel_pending_restores_stock(client, make_user, make_product, lo
     await login(buyer["email"])
 
     created = await client.post("/orders", json={"items": [{"product_id": product["id"], "qty": 4}]})
-    order_id = created.json()["id"]
+    order_id = created.json()["data"]["id"]
 
     await login(admin["email"])
     resp = await client.post(f"/orders/{order_id}/status", json={"status": "cancelled"})
     assert resp.status_code == 200
+    assert resp.json()["message"] == "Order marked as cancelled"
     stock = await client.get(f"/products/{product['id']}")
     assert stock.json()["stock_qty"] == 10
 
@@ -149,9 +152,10 @@ async def test_full_flow_seed_login_checkout_approve_paid(client, make_user, mak
     )
     assert resp.status_code == 201
     body = resp.json()
-    order_id = body["id"]
-    assert body["status"] == "pending"
-    assert body["total_cents"] == 2500
+    assert body["message"] == "Order placed"
+    order_id = body["data"]["id"]
+    assert body["data"]["status"] == "pending"
+    assert body["data"]["total_cents"] == 2500
 
     stock_a = await client.get(f"/products/{product_a['id']}")
     stock_b = await client.get(f"/products/{product_b['id']}")
@@ -162,12 +166,14 @@ async def test_full_flow_seed_login_checkout_approve_paid(client, make_user, mak
     await login(admin["email"])
     resp = await client.post(f"/orders/{order_id}/status", json={"status": "paid"})
     assert resp.status_code == 200
-    assert resp.json()["status"] == "paid"
+    body = resp.json()
+    assert body["message"] == "Order marked as paid"
+    assert body["data"]["status"] == "paid"
 
     resp = await client.post(f"/orders/{order_id}/status", json={"status": "shipped"})
     assert resp.status_code == 200
-    assert resp.json()["status"] == "shipped"
+    assert resp.json()["data"]["status"] == "shipped"
 
     resp = await client.post(f"/orders/{order_id}/status", json={"status": "delivered"})
     assert resp.status_code == 200
-    assert resp.json()["status"] == "delivered"
+    assert resp.json()["data"]["status"] == "delivered"

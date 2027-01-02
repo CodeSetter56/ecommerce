@@ -27,8 +27,18 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
     return JSONResponse(status_code=exc.status_code, content={"detail": detail, "code": "http_error"})
 
 
+def _first_validation_detail(errors: list[dict]) -> str:
+    if not errors:
+        return "validation error"
+    first = errors[0]
+    loc = ".".join(str(part) for part in first.get("loc", ()) if str(part))
+    msg = str(first.get("msg", ""))
+    return f"{loc}: {msg}" if loc else msg
+
+
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
-    return JSONResponse(status_code=422, content={"detail": str(exc.errors()), "code": "validation_error"})
+    detail = _first_validation_detail(exc.errors())
+    return JSONResponse(status_code=422, content={"detail": detail, "code": "validation_error"})
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:

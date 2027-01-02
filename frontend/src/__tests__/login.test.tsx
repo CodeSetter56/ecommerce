@@ -24,7 +24,7 @@ beforeEach(() => {
 
 describe("login form", () => {
   it("submits credentials and navigates home on success", async () => {
-    api.login.mockResolvedValue(buyer);
+    api.login.mockResolvedValue({ data: buyer, message: "Logged in" });
 
     render(<Providers><LoginPage /></Providers>);
 

@@ -72,3 +72,15 @@ export interface ApiErrorBody {
   detail: string;
   code: string;
 }
+
+/** Paged list envelope returned by all list endpoints (`{items, total}`). */
+export interface Paged<T> {
+  items: T[];
+  total: number;
+}
+
+/** Envelope returned by every mutating endpoint (`{data, message}`); `message` is backend text. */
+export interface Mutated<T> {
+  data: T | null;
+  message: string;
+}

@@ -9,9 +9,11 @@ async def test_register_sets_cookies_and_returns_user(client):
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert body["username"] == "newuser"
-    assert body["email"] == "new@example.com"
-    assert body["role"] == "buyer"
+    assert body["message"] == "Account created"
+    data = body["data"]
+    assert data["username"] == "newuser"
+    assert data["email"] == "new@example.com"
+    assert data["role"] == "buyer"
     assert "access_token" in resp.cookies
     assert "refresh_token" in resp.cookies
 
@@ -39,6 +41,10 @@ async def test_register_validation_error(client):
         "/auth/register", json={"username": "validname", "email": "a@", "password": "short"}
     )
     assert resp.status_code == 422
+    detail = resp.json()["detail"]
+    # Clean single line from the first validation error (email is declared first).
+    assert "\n" not in detail
+    assert detail.startswith("body.email")
 
 
 async def test_register_malformed_email_rejected(client):
@@ -73,7 +79,9 @@ async def test_login_sets_cookies(client, make_user):
     await make_user("login@example.com")
     resp = await client.post("/auth/login", json={"email": "login@example.com", "password": "password123"})
     assert resp.status_code == 200
-    assert resp.json()["email"] == "login@example.com"
+    body = resp.json()
+    assert body["message"] == "Logged in"
+    assert body["data"]["email"] == "login@example.com"
     assert "access_token" in resp.cookies
     assert "refresh_token" in resp.cookies
 
@@ -103,6 +111,7 @@ async def test_refresh_rotation_issues_new_pair_and_kills_old(client, make_user,
 
     resp = await client.post("/auth/refresh")
     assert resp.status_code == 200
+    assert resp.json()["message"] == "Session refreshed"
     new_refresh = resp.cookies.get("refresh_token")
     assert new_refresh and new_refresh != old_refresh
 
@@ -123,7 +132,10 @@ async def test_logout_revokes_session_and_clears_cookies(client, make_user, fres
     old_refresh = login_r.cookies.get("refresh_token")
 
     resp = await client.post("/auth/logout")
-    assert resp.status_code == 204
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["data"] is None
+    assert body["message"] == "Signed out"
 
     # Access cookie cleared: authenticated calls now fail.
     me_resp = await client.get("/users/me")

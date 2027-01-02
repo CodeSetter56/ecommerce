@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LoaderCircle } from "lucide-react";
-import { orderApi, productApi } from "@/api/client";
+import { fetchAllPages, orderApi, productApi } from "@/api/client";
 import type { OrderStatus, StatusChange } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { formatCents } from "@/lib/format";
@@ -24,11 +24,11 @@ function AdminOrderContent() {
   const orderId = Number(rawId);
   const validId = Number.isInteger(orderId) && orderId > 0;
   const query = useQuery({ queryKey: ["orders", "all", user?.id, orderId], queryFn: () => orderApi.get(orderId), enabled: isAdmin && validId });
-  const { data: products } = useQuery({ queryKey: ["products"], queryFn: productApi.list });
+  const { data: products } = useQuery({ queryKey: ["products", "all"], queryFn: () => fetchAllPages((p, l) => productApi.list({ page: p, limit: l })) });
   const byId = new Map((products ?? []).map((p) => [p.id, p]));
   const mutation = useMutation({
     mutationFn: (status: StatusChange["status"]) => orderApi.changeStatus(orderId, status),
-    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["orders"] }); toast.success("Order status updated"); },
+    onSuccess: ({ message }) => { void queryClient.invalidateQueries({ queryKey: ["orders"] }); toast.success(message); },
     onError: (error) => toast.error(error.message),
   });
   if (authLoading) return <PageSkeleton title="Order"/>;

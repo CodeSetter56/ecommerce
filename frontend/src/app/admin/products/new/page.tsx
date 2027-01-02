@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, LoaderCircle } from "lucide-react";
-import { productApi } from "@/api/client";
+import { NETWORK_ERROR, productApi } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,11 +27,11 @@ export default function NewProductPage() {
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault(); setError(null); setSubmitting(true);
     try {
-      await productApi.create({ name, description: description || undefined, price_cents: Number(priceCents), stock_qty: stockQty === "" ? undefined : Number(stockQty) });
+      const { message } = await productApi.create({ name, description: description || undefined, price_cents: Number(priceCents), stock_qty: stockQty === "" ? undefined : Number(stockQty) });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
-      toast.success("Product created"); router.push("/admin");
+      toast.success(message); router.push("/admin");
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Something went wrong. Try again.";
+      const message = err instanceof Error ? err.message : NETWORK_ERROR;
       setError(message); toast.error(message);
     } finally { setSubmitting(false); }
   }

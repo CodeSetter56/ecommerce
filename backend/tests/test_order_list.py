@@ -27,7 +27,7 @@ async def test_list_my_orders_only_own(client, make_user, make_product, login, f
 
     created = await client.post("/orders", json={"items": [{"product_id": product["id"], "qty": 2}]})
     assert created.status_code == 201
-    my_order_id = created.json()["id"]
+    my_order_id = created.json()["data"]["id"]
 
     async with fresh_client() as other_client:
         await other_client.post("/auth/login", json={"email": other["email"], "password": "password123"})
@@ -56,7 +56,7 @@ async def test_admin_list_sees_all_orders(client, make_user, make_product, login
     resp = await client.get("/orders")
     assert resp.status_code == 200
     body = resp.json()
-    assert [order["id"] for order in body["items"]] == [created.json()["id"]]
+    assert [order["id"] for order in body["items"]] == [created.json()["data"]["id"]]
     assert body["total"] == 1
 
 
